@@ -1,0 +1,94 @@
+READING LIST: EVALUATING SAR NARRATIVE AGENT PROSE FIELDS
+(run-to-run consistency of comments and counterparties)
+Reading order matches implementation order.
+
+------------------------------------------------------------
+1. A Comparison of String Distance Metrics for Name-Matching Tasks
+   Cohen, Ravikumar, Fienberg (2003)
+   https://courses.cs.washington.edu/courses/cse590q/04au/papers/Cohen03.pdf
+
+   Field:     Counterparties
+   Purpose:   Shows how to decide whether two differently written
+              names are the same entity. Compares edit-distance,
+              token-based and hybrid methods.
+   Take away: Jaro-Winkler and its TF-IDF hybrid; why exact string
+              match under-counts agreement.
+   We build:  Normalize names (case, punctuation, LLC/Inc), fuzzy
+              match, then set precision / recall / F1 between runs.
+   Needs:     Pure Python. No model, no API.
+
+------------------------------------------------------------
+2. Sentence-BERT
+   Reimers & Gurevych (2019)
+   https://arxiv.org/abs/1908.10084
+
+   Field:     Comments
+   Purpose:   Explains sentence embeddings: turning a whole text
+              into one vector so cosine similarity reflects meaning
+              instead of shared words.
+   Take away: Why this beats TF-IDF / ROUGE-L on paraphrases, and
+              where it fails (negation, amounts, swapped entities).
+   We build:  Embedding cosine between runs as the cheap baseline
+              and ongoing monitoring metric.
+   Needs:     Vertex text embeddings API. No local model.
+
+------------------------------------------------------------
+3. Semantic Uncertainty
+   Kuhn, Gal, Farquhar (ICLR 2023)
+   https://arxiv.org/abs/2302.09664
+   Follow-up: Farquhar et al., Nature (2024)
+   https://pmc.ncbi.nlm.nih.gov/articles/PMC11186750
+
+   Field:     Comments
+   Purpose:   Closest paper to our exact problem. Samples an LLM
+              several times and measures whether the outputs MEAN
+              the same thing, regardless of wording.
+   Take away: Bidirectional entailment (A implies B and B implies
+              A) as the definition of "same meaning". The follow-up
+              shows an LLM can do the entailment check and that
+              long text should be split into facts first.
+   We build:  Gemini call that judges entailment in both directions
+              between two runs.
+   Needs:     Gemini calls only.
+
+------------------------------------------------------------
+4. FActScore
+   Min et al. (2023)
+   https://arxiv.org/abs/2305.14251
+
+   Field:     Comments
+   Purpose:   Introduces scoring long text by breaking it into
+              atomic facts and checking each one against a source.
+   Take away: Fact-level scoring is more precise and explainable
+              than one score for a whole paragraph.
+   We build:  Decompose each comment into claims, then:
+              - vs. the other run     = consistency
+              - vs. the SAR narrative = faithfulness
+              Report "X of Y facts preserved".
+   Needs:     Gemini calls only. Combine with paper 3: this gives
+              the units, paper 3 gives the matching rule.
+
+------------------------------------------------------------
+5. G-Eval
+   Liu et al. (2023)
+   https://arxiv.org/abs/2303.16634
+
+   Field:     Comments (and validation of everything above)
+   Purpose:   Standard reference for LLM-as-judge: scoring text
+              with a written rubric, and checking that the judge
+              agrees with human ratings.
+   Take away: How to write the rubric, and that a judge is only
+              trustworthy once calibrated against human labels.
+   We build:  Rubric verdict per pair (equivalent / minor omission
+              / material difference / contradiction), validated on
+              100-200 analyst-labeled pairs. Use the same labeled
+              set to pick thresholds for metrics 2-4.
+   Needs:     Gemini calls, or Vertex Gen AI evaluation service
+              (custom PointwiseMetric).
+
+------------------------------------------------------------
+HOW THEY FIT TOGETHER
+   Counterparties : paper 1
+   Comments       : paper 2 = cheap baseline
+                    papers 3 + 4 = primary metric
+                    paper 5 = judge + human validation
